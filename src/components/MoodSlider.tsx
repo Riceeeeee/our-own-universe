@@ -16,10 +16,10 @@ const MoodSlider = forwardRef<
     )}
     {...props}
   >
-    <SliderPrimitive.Track className="relative h-3 w-full grow overflow-hidden rounded-full bg-slate-200/30 backdrop-blur-sm border border-white/40 shadow-inner">
-      <SliderPrimitive.Range className="absolute h-full bg-gradient-to-r from-rose-300 to-purple-400" />
+    <SliderPrimitive.Track className="relative h-3 w-full grow overflow-hidden rounded-full border border-white/75 bg-white/65 shadow-inner">
+      <SliderPrimitive.Range className="absolute h-full bg-[linear-gradient(90deg,var(--rose),var(--coral))]" />
     </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb className="block h-7 w-7 rounded-full border-[3px] border-white bg-gradient-to-br from-white to-rose-50 shadow-lg shadow-rose-200/50 ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-110 active:scale-95 cursor-grab active:cursor-grabbing" />
+    <SliderPrimitive.Thumb className="block h-7 w-7 cursor-grab rounded-full border-[3px] border-white bg-[radial-gradient(circle_at_35%_30%,#fff7f3,var(--coral))] shadow-[0_5px_14px_rgba(174,63,91,0.28)] ring-offset-[var(--cream)] transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rose)] focus-visible:ring-offset-2 active:cursor-grabbing active:scale-95 disabled:pointer-events-none disabled:opacity-50" />
   </SliderPrimitive.Root>
 ));
 MoodSlider.displayName = SliderPrimitive.Root.displayName;

@@ -1,0 +1,30 @@
+export type ElapsedTime = {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+};
+
+export type ActivityLog = {
+  content: string;
+  user_name: string;
+  created_at: string;
+};
+
+export type BucketItem = {
+  id: number;
+  title: string;
+  created_by: string;
+  is_completed: boolean;
+  created_at: string;
+};
+
+export type Memory = {
+  id: number;
+  title: string;
+  content: string;
+  media_url?: string;
+  media_type?: 'image' | 'audio';
+  created_by: string;
+  created_at: string;
+};

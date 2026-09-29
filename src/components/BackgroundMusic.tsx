@@ -53,15 +53,16 @@ export function BackgroundMusic() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="music-control fixed z-[60]">
       <motion.button
         onClick={togglePlay}
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
-        className={`
-          relative flex items-center justify-center w-12 h-12 rounded-full shadow-lg transition-colors
-          ${isPlaying ? 'bg-rose-500 text-white' : 'bg-white/80 text-rose-500 backdrop-blur-sm border border-rose-200'}
-        `}
+        className={`relative flex h-11 w-11 items-center justify-center rounded-full border shadow-[0_10px_25px_rgba(174,63,91,0.16)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rose)] focus-visible:ring-offset-2 ${
+          isPlaying
+            ? 'border-[var(--rose)] bg-[var(--rose)] text-white'
+            : 'border-white/90 bg-white/72 text-[var(--rose)] backdrop-blur-md'
+        }`}
         title={isPlaying ? "Tắt nhạc" : "Bật nhạc nền"}
       >
         {/* Pulse animation ring when playing */}
@@ -70,7 +71,7 @@ export function BackgroundMusic() {
             initial={{ opacity: 0.5, scale: 1 }}
             animate={{ opacity: 0, scale: 1.5 }}
             transition={{ duration: 1.5, repeat: Infinity }}
-            className="absolute inset-0 rounded-full bg-rose-500 z-[-1]"
+            className="absolute inset-0 z-[-1] rounded-full bg-[var(--coral)]"
           />
         )}
 
