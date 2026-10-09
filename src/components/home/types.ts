@@ -28,3 +28,15 @@ export type Memory = {
   created_by: string;
   created_at: string;
 };
+
+export type LoveNote = {
+  id: number;
+  sender_name: string;
+  recipient_name: string;
+  storage_path: string;
+  caption?: string | null;
+  created_at: string;
+  expires_at: string;
+  seen_at?: string | null;
+  image_url?: string;
+};

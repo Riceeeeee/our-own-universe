@@ -14,9 +14,13 @@ import { IdentityModal } from '@/components/home/IdentityModal';
 import { MemoriesSection } from '@/components/home/MemoriesSection';
 import { MoodSection } from '@/components/home/MoodSection';
 import { RelationshipCounter } from '@/components/home/RelationshipCounter';
-import type { ActivityLog, BucketItem, Memory } from '@/components/home/types';
+import { LoveNoteSection } from '@/components/notes/LoveNoteSection';
+import type { ActivityLog, BucketItem, LoveNote, Memory } from '@/components/home/types';
 
 const VAPID_PUBLIC_KEY = 'BDUq_avuUv7N_Wo1fRo_zYtqQnfjTak61W14G1Zgp-y1LreXJuOWRfPkQTDXoigf3zL5QZ8YQwHG4Uo1dPSpPY8';
+const HOLD_MATCH_WINDOW_MS = 5000;
+const HOLD_RELEASE_GRACE_MS = 650;
+const HUG_EFFECT_DURATION_MS = 950;
 
 export default function Home() {
   const [mood, setMood] = useState<number>(50);
@@ -26,10 +30,14 @@ export default function Home() {
   const [showSplash, setShowSplash] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [showPulse, setShowPulse] = useState(false);
+  const [pendingHugs, setPendingHugs] = useState(0);
+  const [hugSequence, setHugSequence] = useState(0);
   const [presenceState, setPresenceState] = useState<Record<string, { isHugging: boolean }>>({});
   const [specialConnection, setSpecialConnection] = useState(false);
   const hugChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const stopHuggingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hugEffectTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const holdSignalsRef = useRef<Record<string, number>>({});
   const heartShapeRef = useRef<ReturnType<typeof confetti.shapeFromPath> | null>(null);
   const [userName, setUserName] = useState<string | null>(() => {
     try {
@@ -50,6 +58,10 @@ export default function Home() {
   const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
   const [displayCount, setDisplayCount] = useState(6);
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [loveNote, setLoveNote] = useState<LoveNote | null>(null);
+  const [loveNoteLoading, setLoveNoteLoading] = useState(true);
+  const [isLoveNoteComposerOpen, setIsLoveNoteComposerOpen] = useState(false);
+  const [sendingLoveNote, setSendingLoveNote] = useState(false);
 
   const urlBase64ToUint8Array = (base64String: string) => {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -110,6 +122,65 @@ export default function Home() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!userName) {
+      setLoveNoteLoading(false);
+      return;
+    }
+
+    const fetchLoveNote = async () => {
+      setLoveNoteLoading(true);
+      try {
+        const requestedId = new URLSearchParams(window.location.search).get('note');
+        const baseQuery = supabase
+          .from('love_notes')
+          .select('id,sender_name,recipient_name,storage_path,caption,created_at,expires_at,seen_at')
+          .gt('expires_at', new Date().toISOString());
+
+        const { data, error } = requestedId && /^\d+$/.test(requestedId)
+          ? await baseQuery.eq('id', Number(requestedId)).maybeSingle()
+          : await baseQuery.order('created_at', { ascending: false }).limit(1).maybeSingle();
+
+        if (error) throw error;
+        if (!data) {
+          setLoveNote(null);
+          return;
+        }
+
+        const note = data as LoveNote;
+        const secondsUntilExpiry = Math.max(
+          60,
+          Math.ceil((new Date(note.expires_at).getTime() - Date.now()) / 1000)
+        );
+        const { data: signedUrlData, error: signedUrlError } = await supabase.storage
+          .from('love_notes')
+          .createSignedUrl(note.storage_path, secondsUntilExpiry);
+
+        if (signedUrlError) throw signedUrlError;
+        setLoveNote({ ...note, image_url: signedUrlData.signedUrl });
+
+        if (note.recipient_name === userName && !note.seen_at) {
+          await supabase
+            .from('love_notes')
+            .update({ seen_at: new Date().toISOString() })
+            .eq('id', note.id);
+        }
+      } catch (error) {
+        console.error('Error fetching love note:', error);
+        setLoveNote(null);
+      } finally {
+        setLoveNoteLoading(false);
+      }
+    };
+
+    fetchLoveNote();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') fetchLoveNote();
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => document.removeEventListener('visibilitychange', refreshWhenVisible);
+  }, [userName]);
+
   const computeElapsed = () => {
     const start = new Date(2025, 8, 15).getTime();
     const diff = Math.max(0, Date.now() - start);
@@ -127,9 +198,10 @@ export default function Home() {
       id: id + i,
       x: Math.random() * 80 + 10,
     }));
+    const newHeartIds = new Set(newHearts.map((heart) => heart.id));
     setHearts((prev) => [...prev, ...newHearts]);
     setTimeout(() => {
-      setHearts((prev) => prev.filter((h) => h.id < id));
+      setHearts((prev) => prev.filter((heart) => !newHeartIds.has(heart.id)));
     }, 4500);
   }, []);
 
@@ -346,6 +418,80 @@ export default function Home() {
     }
   };
 
+  const sendLoveNote = async (image: Blob, caption: string) => {
+    if (!userName) return false;
+
+    setSendingLoveNote(true);
+    const recipientName = userName === 'Quang' ? 'Linh' : 'Quang';
+    const fileName = `${Date.now()}-${crypto.randomUUID()}.png`;
+    const storagePath = `${recipientName.toLowerCase()}/${fileName}`;
+
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from('love_notes')
+        .upload(storagePath, image, {
+          cacheControl: '3600',
+          contentType: 'image/png',
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data, error: insertError } = await supabase
+        .from('love_notes')
+        .insert({
+          sender_name: userName,
+          recipient_name: recipientName,
+          storage_path: storagePath,
+          caption: caption || null,
+        })
+        .select('id,sender_name,recipient_name,storage_path,caption,created_at,expires_at,seen_at')
+        .single();
+
+      if (insertError) {
+        await supabase.storage.from('love_notes').remove([storagePath]);
+        throw insertError;
+      }
+
+      const note = data as LoveNote;
+      const secondsUntilExpiry = Math.max(
+        60,
+        Math.ceil((new Date(note.expires_at).getTime() - Date.now()) / 1000)
+      );
+      const { data: signedUrlData, error: signedUrlError } = await supabase.storage
+        .from('love_notes')
+        .createSignedUrl(storagePath, secondsUntilExpiry);
+
+      if (signedUrlError) {
+        console.error('Love note saved but preview URL failed:', signedUrlError);
+        setLoveNote(note);
+      } else {
+        setLoveNote({ ...note, image_url: signedUrlData.signedUrl });
+      }
+
+      const { error: pushError } = await supabase.functions.invoke('send-push', {
+        body: { table: 'love_notes', record: note },
+      });
+      if (pushError) {
+        console.error('Love note saved but push notification failed:', pushError);
+      }
+
+      confetti({
+        particleCount: 70,
+        spread: 58,
+        origin: { y: 0.68 },
+        colors: ['#b84460', '#e76c7c', '#f9dadd', '#fff8f3'],
+      });
+      return true;
+    } catch (error) {
+      console.error('Error sending love note:', error);
+      alert('Chưa gửi được lời nhắn. Bạn thử lại giúp mình nhé.');
+      return false;
+    } finally {
+      setSendingLoveNote(false);
+    }
+  };
+
   const deleteMemory = async (id: number) => {
     if (confirm('Bạn có chắc chắn muốn xóa kỷ niệm này không?')) {
       await supabase.from('memories').delete().eq('id', id);
@@ -410,6 +556,49 @@ export default function Home() {
     } catch {}
   }, []);
 
+  const enqueueHugEffect = useCallback(() => {
+    setPendingHugs((current) => Math.min(current + 1, 20));
+  }, []);
+
+  useEffect(() => {
+    if (showPulse || pendingHugs === 0) return;
+
+    setShowPulse(true);
+    setHugSequence((current) => current + 1);
+    triggerHearts();
+    fireHeartConfetti();
+
+    hugEffectTimerRef.current = setTimeout(() => {
+      setShowPulse(false);
+      setPendingHugs((current) => Math.max(0, current - 1));
+      hugEffectTimerRef.current = null;
+    }, HUG_EFFECT_DURATION_MS);
+  }, [fireHeartConfetti, pendingHugs, showPulse, triggerHearts]);
+
+  useEffect(() => {
+    return () => {
+      if (hugEffectTimerRef.current) clearTimeout(hugEffectTimerRef.current);
+    };
+  }, []);
+
+  const registerHoldSignal = useCallback((name: string, isHugging: boolean) => {
+    if (!isHugging || (name !== 'Quang' && name !== 'Linh')) return;
+
+    const now = Date.now();
+    holdSignalsRef.current[name] = now;
+    const quangStartedAt = holdSignalsRef.current.Quang;
+    const linhStartedAt = holdSignalsRef.current.Linh;
+
+    if (
+      quangStartedAt &&
+      linhStartedAt &&
+      now - quangStartedAt <= HOLD_MATCH_WINDOW_MS &&
+      now - linhStartedAt <= HOLD_MATCH_WINDOW_MS
+    ) {
+      setSpecialConnection(true);
+    }
+  }, []);
+
   const insertLog = useCallback(
     async (content: string) => {
       const name = userName ?? 'Ẩn danh';
@@ -471,13 +660,13 @@ export default function Home() {
 
     hugChannel
       .on('broadcast', { event: 'hug_sync_event' }, () => {
-        // Show hearts + confetti
-        triggerHearts();
-        fireHeartConfetti();
-        
-        // Visual feedback (Pulse Effect)
-        setShowPulse(true);
-        setTimeout(() => setShowPulse(false), 1000);
+        enqueueHugEffect();
+      })
+      .on('broadcast', { event: 'hug_hold_event' }, (message) => {
+        const payload = message.payload as { userName?: string; isHugging?: boolean };
+        if (payload.userName) {
+          registerHoldSignal(payload.userName, payload.isHugging === true);
+        }
       })
       .on('presence', { event: 'sync' }, () => {
         const state = hugChannel.presenceState<{ isHugging: boolean }>();
@@ -495,11 +684,10 @@ export default function Home() {
         const isQuangHugging = newState['Quang']?.isHugging || false;
         const isLinhHugging = newState['Linh']?.isHugging || false;
         
-        if (isQuangHugging && isLinhHugging) {
-          setSpecialConnection(true);
-        } else {
-          setSpecialConnection(false);
-        }
+        // Presence remains the source of truth for live indicators. Once a
+        // connection is found, keep the celebration latched instead of
+        // immediately turning it off on a slower follow-up sync.
+        if (isQuangHugging && isLinhHugging) setSpecialConnection(true);
       })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
@@ -512,7 +700,7 @@ export default function Home() {
       if (hugChannelRef.current) hugChannelRef.current.unsubscribe();
       if (stopHuggingTimerRef.current) clearTimeout(stopHuggingTimerRef.current);
     };
-  }, [triggerHearts, fireHeartConfetti, userName]);
+  }, [enqueueHugEffect, registerHoldSignal, userName]);
 
   useEffect(() => {
     const fetchLogs = async () => {
@@ -585,33 +773,48 @@ export default function Home() {
   };
 
   const startHugging = async () => {
-    console.log('Start hugging...');
-    // Clear stop timer if it exists
     if (stopHuggingTimerRef.current) {
       clearTimeout(stopHuggingTimerRef.current);
       stopHuggingTimerRef.current = null;
     }
 
-    if (hugChannelRef.current) {
-      const status = await hugChannelRef.current.track({ isHugging: true });
-      console.log('Track status (start):', status);
-    }
+    const channel = hugChannelRef.current;
+    if (!channel) return;
+
+    const sender = userName ?? 'Ẩn danh';
+    registerHoldSignal(sender, true);
+
+    // Broadcast gives the other device a fast handshake while Presence keeps
+    // the durable live state and online indicators in sync.
+    await Promise.all([
+      channel.send({
+        type: 'broadcast',
+        event: 'hug_hold_event',
+        payload: { userName: sender, isHugging: true },
+      }),
+      channel.track({ isHugging: true }),
+    ]);
   };
 
-  const stopHugging = async () => {
-    console.log('Stop hugging (waiting 1.5s buffer)...');
-    
-    // Clear existing timer if any
+  const stopHugging = () => {
     if (stopHuggingTimerRef.current) clearTimeout(stopHuggingTimerRef.current);
 
-    // Buffer 1.5s before actually setting isHugging to false
     stopHuggingTimerRef.current = setTimeout(async () => {
-      if (hugChannelRef.current) {
-        const status = await hugChannelRef.current.track({ isHugging: false });
-        console.log('Track status (stop):', status);
+      const channel = hugChannelRef.current;
+      const sender = userName ?? 'Ẩn danh';
+
+      if (channel) {
+        await Promise.all([
+          channel.send({
+            type: 'broadcast',
+            event: 'hug_hold_event',
+            payload: { userName: sender, isHugging: false },
+          }),
+          channel.track({ isHugging: false }),
+        ]);
       }
       stopHuggingTimerRef.current = null;
-    }, 1500);
+    }, HOLD_RELEASE_GRACE_MS);
   };
 
   // Tự động tắt SpecialConnection sau 30 giây và kích hoạt rung nhịp tim khi kết nối
@@ -718,9 +921,23 @@ export default function Home() {
           <HugSection
             presenceState={presenceState}
             specialConnection={specialConnection}
+            isPlayingHug={showPulse}
+            pendingHugs={pendingHugs}
+            hugSequence={hugSequence}
             onSendHug={sendHug}
             onStartHugging={startHugging}
             onStopHugging={stopHugging}
+          />
+
+          <LoveNoteSection
+            note={loveNote}
+            loading={loveNoteLoading}
+            userName={userName}
+            isComposerOpen={isLoveNoteComposerOpen}
+            sending={sendingLoveNote}
+            onOpenComposer={() => setIsLoveNoteComposerOpen(true)}
+            onCloseComposer={() => setIsLoveNoteComposerOpen(false)}
+            onSend={sendLoveNote}
           />
 
           <div className="grid items-stretch gap-5 md:grid-cols-2 md:gap-6">

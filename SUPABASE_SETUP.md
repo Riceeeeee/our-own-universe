@@ -31,3 +31,9 @@
     ```bash
     npm run dev
     ```
+
+5.  **Lời nhắn viết tay (tự xóa sau 2 ngày)**:
+    *   Chạy các migration trong `supabase/migrations`.
+    *   Deploy hai Edge Function `send-push` và `cleanup-love-notes` với JWT verification mặc định.
+    *   Lưu anon JWT của project vào Supabase Vault với tên `love_notes_cleanup_anon_key` trước khi áp dụng migration lên lịch cleanup.
+    *   Cron chạy mỗi giờ, xóa cả file PNG trong bucket private `love_notes` và dòng dữ liệu đã hết hạn.
