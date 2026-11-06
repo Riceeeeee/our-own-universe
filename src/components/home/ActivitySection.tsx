@@ -1,4 +1,4 @@
-import { BellRing, Heart, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { BellRing, BookHeart, Heart, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { SectionHeading } from './SectionHeading';
 import type { ActivityLog } from './types';
 
@@ -7,6 +7,7 @@ type ActivitySectionProps = {
 };
 
 function activityIcon(content: string) {
+  if (content.includes('nhật ký')) return BookHeart;
   if (content.includes('kỷ niệm')) return ImageIcon;
   if (content.includes('ôm')) return Heart;
   return Sparkles;

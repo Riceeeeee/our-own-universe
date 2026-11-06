@@ -40,3 +40,16 @@ export type LoveNote = {
   seen_at?: string | null;
   image_url?: string;
 };
+
+export type DiaryEntry = {
+  id: number;
+  author_name: string;
+  entry_date: string;
+  day_number: number;
+  content: string;
+  mood_tag?: string | null;
+  reactions: Record<string, string | null>;
+  created_at: string;
+  updated_at?: string;
+};
+

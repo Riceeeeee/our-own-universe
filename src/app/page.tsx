@@ -15,7 +15,8 @@ import { MemoriesSection } from '@/components/home/MemoriesSection';
 import { MoodSection } from '@/components/home/MoodSection';
 import { RelationshipCounter } from '@/components/home/RelationshipCounter';
 import { LoveNoteSection } from '@/components/notes/LoveNoteSection';
-import type { ActivityLog, BucketItem, LoveNote, Memory } from '@/components/home/types';
+import { DiarySection } from '@/components/home/DiarySection';
+import type { ActivityLog, BucketItem, DiaryEntry, LoveNote, Memory } from '@/components/home/types';
 
 const VAPID_PUBLIC_KEY = 'BDUq_avuUv7N_Wo1fRo_zYtqQnfjTak61W14G1Zgp-y1LreXJuOWRfPkQTDXoigf3zL5QZ8YQwHG4Uo1dPSpPY8';
 const HOLD_MATCH_WINDOW_MS = 5000;
@@ -62,6 +63,7 @@ export default function Home() {
   const [loveNoteLoading, setLoveNoteLoading] = useState(true);
   const [isLoveNoteComposerOpen, setIsLoveNoteComposerOpen] = useState(false);
   const [sendingLoveNote, setSendingLoveNote] = useState(false);
+  const [diaryEntries, setDiaryEntries] = useState<DiaryEntry[]>([]);
 
   const urlBase64ToUint8Array = (base64String: string) => {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -308,6 +310,59 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    const fetchDiary = async () => {
+      const { data, error } = await supabase
+        .from('diary_entries')
+        .select('id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at')
+        .order('day_number', { ascending: false })
+        .order('created_at', { ascending: false });
+      if (data) {
+        setDiaryEntries(data as DiaryEntry[]);
+      } else if (error) {
+        console.error('Error fetching diary entries:', error);
+      }
+    };
+    fetchDiary();
+
+    const diaryChannel = supabase
+      .channel('diary-entries-channel')
+      .on(
+        'postgres_changes' as const,
+        { event: 'INSERT', schema: 'public', table: 'diary_entries' },
+        (payload: unknown) => {
+          const p = payload as { new: DiaryEntry };
+          setDiaryEntries((prev) => {
+            if (prev.some((e) => e.id === p.new.id)) return prev;
+            return [p.new, ...prev].sort(
+              (a, b) => b.day_number - a.day_number || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+          });
+        }
+      )
+      .on(
+        'postgres_changes' as const,
+        { event: 'UPDATE', schema: 'public', table: 'diary_entries' },
+        (payload: unknown) => {
+          const p = payload as { new: DiaryEntry };
+          setDiaryEntries((prev) => prev.map((it) => (it.id === p.new.id ? p.new : it)));
+        }
+      )
+      .on(
+        'postgres_changes' as const,
+        { event: 'DELETE', schema: 'public', table: 'diary_entries' },
+        (payload: unknown) => {
+          const p = payload as { old: { id: number } };
+          setDiaryEntries((prev) => prev.filter((it) => it.id !== p.old.id));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      diaryChannel.unsubscribe();
+    };
+  }, []);
+
   const addBucketItem = async () => {
     const t = newTitle.trim();
     if (!t) return;
@@ -528,6 +583,127 @@ export default function Home() {
   const deleteCompletedItems = async () => {
     await supabase.from('bucket_list').delete().eq('is_completed', true);
   };
+
+  const addDiaryEntry = async (entry: {
+    day_number: number;
+    entry_date: string;
+    content: string;
+    mood_tag?: string;
+  }) => {
+    const author = userName ?? 'Ẩn danh';
+    const { data, error } = await supabase
+      .from('diary_entries')
+      .insert({
+        author_name: author,
+        day_number: entry.day_number,
+        entry_date: entry.entry_date,
+        content: entry.content,
+        mood_tag: entry.mood_tag ?? null,
+        reactions: { Quang: null, Linh: null },
+      })
+      .select('id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at')
+      .single();
+
+    if (error) {
+      console.error('Error adding diary entry:', error);
+      alert('Chưa lưu được dòng nhật ký. Bạn kiểm tra lại nhé.');
+      return;
+    }
+
+    if (data) {
+      setDiaryEntries((prev) => {
+        if (prev.some((e) => e.id === data.id)) return prev;
+        return [data as DiaryEntry, ...prev].sort(
+          (a, b) => b.day_number - a.day_number || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      });
+    }
+
+    confetti({
+      particleCount: 55,
+      spread: 60,
+      origin: { y: 0.65 },
+      colors: ['#b84460', '#e76c7c', '#fda4af'],
+    });
+
+    await insertLog(`vừa ghi nhật ký Ngày ${entry.day_number}`);
+
+    try {
+      await supabase.functions.invoke('send-push', {
+        body: { table: 'diary_entries', record: { ...data, author_name: author } },
+      });
+    } catch {
+      // Best-effort push notification
+    }
+  };
+
+  const updateDiaryEntry = async (id: number, content: string, mood_tag?: string) => {
+    const { data, error } = await supabase
+      .from('diary_entries')
+      .update({
+        content,
+        mood_tag: mood_tag ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select('id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at')
+      .single();
+
+    if (error) {
+      console.error('Error updating diary entry:', error);
+      alert('Chưa cập nhật được dòng nhật ký.');
+      return;
+    }
+
+    if (data) {
+      setDiaryEntries((prev) => prev.map((item) => (item.id === id ? (data as DiaryEntry) : item)));
+    }
+  };
+
+  const deleteDiaryEntry = async (id: number) => {
+    const { error } = await supabase.from('diary_entries').delete().eq('id', id);
+    if (error) {
+      console.error('Error deleting diary entry:', error);
+      alert('Chưa xóa được dòng nhật ký.');
+      return;
+    }
+    setDiaryEntries((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const reactToDiaryEntry = async (id: number, emoji: string) => {
+    if (!userName) return;
+    const target = diaryEntries.find((e) => e.id === id);
+    if (!target) return;
+
+    const currentReaction = target.reactions?.[userName];
+    const nextReaction = currentReaction === emoji ? null : emoji;
+    const updatedReactions = {
+      ...(target.reactions || {}),
+      [userName]: nextReaction,
+    };
+
+    // Optimistic update
+    setDiaryEntries((prev) =>
+      prev.map((e) => (e.id === id ? { ...e, reactions: updatedReactions } : e))
+    );
+
+    const { error } = await supabase
+      .from('diary_entries')
+      .update({
+        reactions: updatedReactions,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
+
+    if (error) {
+      console.error('Error reacting to diary entry:', error);
+      // Revert on error
+      setDiaryEntries((prev) =>
+        prev.map((e) => (e.id === id ? { ...e, reactions: target.reactions } : e))
+      );
+    }
+  };
+
   const fireHeartConfetti = useCallback(() => {
     try {
       if (!heartShapeRef.current) {
@@ -938,6 +1114,15 @@ export default function Home() {
             onOpenComposer={() => setIsLoveNoteComposerOpen(true)}
             onCloseComposer={() => setIsLoveNoteComposerOpen(false)}
             onSend={sendLoveNote}
+          />
+
+          <DiarySection
+            entries={diaryEntries}
+            userName={userName}
+            onAdd={addDiaryEntry}
+            onUpdate={updateDiaryEntry}
+            onDelete={deleteDiaryEntry}
+            onReact={reactToDiaryEntry}
           />
 
           <div className="grid items-stretch gap-5 md:grid-cols-2 md:gap-6">

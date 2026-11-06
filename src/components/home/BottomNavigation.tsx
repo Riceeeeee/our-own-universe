@@ -1,6 +1,6 @@
 'use client';
 
-import { Heart, Home, Image as ImageIcon, ListChecks, Plus } from 'lucide-react';
+import { BookHeart, Heart, Home, Image as ImageIcon, ListChecks, Plus } from 'lucide-react';
 
 type BottomNavigationProps = {
   onAdd: () => void;
@@ -8,14 +8,15 @@ type BottomNavigationProps = {
 
 const links = [
   { href: '#home', label: 'Trang chủ', icon: Home },
-  { href: '#bucket-list', label: 'Danh sách', icon: ListChecks },
+  { href: '#diary', label: 'Nhật ký', icon: BookHeart },
+  { href: '#bucket-list', label: 'Kế hoạch', icon: ListChecks },
   { href: '#memories', label: 'Kỷ niệm', icon: ImageIcon },
 ];
 
 export function BottomNavigation({ onAdd }: BottomNavigationProps) {
   return (
     <nav aria-label="Điều hướng chính" className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-3xl border-t border-white/85 bg-[var(--cream)]/88 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-10px_35px_rgba(126,48,66,0.1)] backdrop-blur-xl md:bottom-4 md:rounded-[1.75rem] md:border md:px-4">
-      <div className="grid grid-cols-4 gap-1">
+      <div className="grid grid-cols-5 gap-1">
         {links.map(({ href, label, icon: Icon }, index) => (
           <a
             key={href}

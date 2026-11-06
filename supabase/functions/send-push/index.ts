@@ -92,6 +92,10 @@ serve(async (req) => {
       title = 'Lời nhắn tay mới từ ' + record.sender_name + ' 💌'
       body = record.caption || 'Chạm để xem điều người ấy gửi bạn'
       url = '/?note=' + record.id + '#love-note'
+    } else if (table === 'diary_entries') {
+      title = `${record.author_name} vừa viết nhật ký Ngày ${record.day_number} 📖`
+      body = record.content
+      url = '/#diary'
     }
 
     const notificationPayload = JSON.stringify({
@@ -102,7 +106,9 @@ serve(async (req) => {
 
     const targetSubscriptions = table === 'love_notes'
       ? subscriptions.filter((sub: PushSubscriptionRow) => sub.user_name === record.recipient_name)
-      : subscriptions
+      : table === 'diary_entries'
+        ? subscriptions.filter((sub: PushSubscriptionRow) => sub.user_name !== record.author_name)
+        : subscriptions
 
     const sendPromises = targetSubscriptions.map((sub: PushSubscriptionRow) => {
       // Không gửi cho chính mình nếu biết user_name (tùy chọn)
