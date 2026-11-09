@@ -1,60 +1,106 @@
-import { Bell, Heart, Orbit } from 'lucide-react';
-import { motion } from 'framer-motion';
-
+"use client";
+import { useState } from "react";
+import { Bell, Menu, Orbit, X, Heart, ArrowUpRight } from "lucide-react";
 type HomeHeaderProps = {
   userName: string | null;
   isSubscribed: boolean;
   onSubscribe: () => void;
+  onChangeIdentity: () => void;
 };
-
-export function HomeHeader({ userName, isSubscribed, onSubscribe }: HomeHeaderProps) {
+const links = [
+  ["#home", "Về nhà"],
+  ["#mood", "Tâm trạng"],
+  ["#hug", "Gửi cái ôm"],
+  ["#diary", "Love Diary"],
+  ["#bucket-list", "Bucket List"],
+  ["#memories", "Memories"],
+  ["#love-note", "Lời nhắn viết tay"],
+  ["#activity", "Hoạt động gần đây"],
+];
+export function HomeHeader({
+  userName,
+  isSubscribed,
+  onSubscribe,
+  onChangeIdentity,
+}: HomeHeaderProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <header id="home" className="relative scroll-mt-6 px-1 pb-2 pt-[max(1.25rem,env(safe-area-inset-top))]">
-      <div className="flex items-start justify-between gap-4 pr-14">
-        <div className="flex min-w-0 items-center gap-3">
-          <motion.div
-            initial={{ rotate: -8, scale: 0.92 }}
-            animate={{ rotate: 0, scale: 1 }}
-            transition={{ duration: 0.7, ease: 'easeOut' }}
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/70 text-[var(--rose)] shadow-[0_10px_30px_rgba(174,63,91,0.14)] ring-1 ring-white/90"
-          >
-            <Orbit aria-hidden="true" className="h-7 w-7" strokeWidth={1.5} />
-            <Heart aria-hidden="true" className="absolute h-3 w-3 fill-[var(--coral)] text-[var(--coral)]" />
-          </motion.div>
-          <div className="min-w-0">
-            <h1 className="whitespace-nowrap font-serif text-[1.34rem] font-semibold leading-none tracking-[-0.02em] text-[var(--wine)] min-[420px]:text-[1.55rem] sm:text-4xl">
-              Our Own Universe
-            </h1>
-            <p className="mt-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.28em] text-[var(--muted-rose)] sm:text-sm">
-              <span aria-hidden="true" className="text-[var(--coral)]">♥</span>
-              Quang &amp; Linh
-              <span aria-hidden="true" className="text-[var(--coral)]">♥</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-6 max-w-sm font-serif text-lg italic leading-relaxed text-[var(--wine-soft)] sm:text-xl">
-        “Cùng nhau, mình tạo nên một vũ trụ thật đẹp.”
-      </p>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {userName && (
-          <span className="inline-flex min-h-9 items-center rounded-full border border-white/80 bg-white/55 px-3 text-sm text-[var(--wine-soft)] shadow-sm backdrop-blur-sm">
-            Bạn là <strong className="ml-1 text-[var(--wine)]">{userName}</strong>
-          </span>
-        )}
-        {!isSubscribed && (
+    <header className="story-header">
+      <a
+        className="story-brand"
+        href="#home"
+        aria-label="Our Own Universe — về đầu trang"
+      >
+        <span className="brand-orbit">
+          <Orbit size={34} strokeWidth={1.4} />
+          <Heart size={11} />
+        </span>
+        <span>Our Own Universe</span>
+      </a>
+      <nav className="desktop-links" aria-label="Điều hướng nhanh">
+        <a href="#diary">Nhật ký</a>
+        <a href="#bucket-list">Điều muốn làm</a>
+        <a href="#memories">Kỷ niệm</a>
+      </nav>
+      <button
+        className="menu-toggle"
+        aria-label={open ? "Đóng menu" : "Mở menu"}
+        aria-expanded={open}
+        aria-controls="story-menu"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? <X /> : <Menu />}
+      </button>
+      {open && (
+        <>
           <button
-            type="button"
-            onClick={onSubscribe}
-            className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--rose-border)] bg-[var(--soft-pink)] px-3 text-sm font-semibold text-[var(--wine)] shadow-sm transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rose)] focus-visible:ring-offset-2"
+            className="menu-scrim"
+            aria-label="Đóng menu điều hướng"
+            onClick={() => setOpen(false)}
+          />
+          <nav
+            id="story-menu"
+            className="story-menu"
+            aria-label="Tất cả tính năng"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+            }}
           >
-            <Bell aria-hidden="true" className="h-4 w-4 text-[var(--rose)]" />
-            Nhận thông báo
-          </button>
-        )}
-      </div>
+            <p>
+              Góc nhỏ của hai đứa <Heart size={16} />
+            </p>
+            {links.map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                onClick={() => {
+                  const target = document.getElementById(href.slice(1));
+                  const parent = target?.closest("details");
+                  if (parent) parent.open = true;
+                  setOpen(false);
+                }}
+              >
+                {label}
+                <ArrowUpRight size={15} />
+              </a>
+            ))}
+            <div className="menu-actions">
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  onChangeIdentity();
+                }}
+              >
+                Bạn là {userName ?? "…"} · Đổi tên
+              </button>
+              <button onClick={onSubscribe} disabled={isSubscribed}>
+                <Bell size={16} />
+                {isSubscribed ? "Đã bật thông báo" : "Nhận thông báo"}
+              </button>
+            </div>
+          </nav>
+        </>
+      )}
     </header>
   );
 }

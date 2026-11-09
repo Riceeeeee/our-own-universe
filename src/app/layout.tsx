@@ -1,20 +1,35 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const nunito = localFont({
+  src: "../../public/fonts/nunito-variable.ttf",
+  weight: "200 1000",
+  variable: "--font-nunito",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const mali = localFont({
+  src: [
+    {
+      path: "../../public/fonts/mali-regular.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/mali-semibold.ttf",
+      weight: "500 700",
+      style: "normal",
+    },
+  ],
+  variable: "--font-mali",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Our Universe",
-  description: "Dành cho Quang và Linh",
+  title: "Our Own Universe · Quang & Linh",
+  description:
+    "Một thế giới nhỏ, hai trái tim. Góc yêu thương của Quang và Linh, từ 15.09.2025.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -27,11 +42,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#FCE4EC",
+  themeColor: "#E9DDFB",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 import { BackgroundMusic } from "@/components/BackgroundMusic";
@@ -43,9 +56,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body className={`${nunito.variable} ${mali.variable} antialiased`}>
         {children}
         <BackgroundMusic />
       </body>

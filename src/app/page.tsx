@@ -1,24 +1,31 @@
-'use client';
+"use client";
 
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { supabase } from '@/lib/supabase';
-import { FloatingHearts } from '@/components/FloatingHearts';
-import { motion, AnimatePresence } from 'framer-motion';
-import confetti from 'canvas-confetti';
-import { ActivitySection } from '@/components/home/ActivitySection';
-import { BottomNavigation } from '@/components/home/BottomNavigation';
-import { BucketListSection } from '@/components/home/BucketListSection';
-import { HomeHeader } from '@/components/home/HomeHeader';
-import { HugSection } from '@/components/home/HugSection';
-import { IdentityModal } from '@/components/home/IdentityModal';
-import { MemoriesSection } from '@/components/home/MemoriesSection';
-import { MoodSection } from '@/components/home/MoodSection';
-import { RelationshipCounter } from '@/components/home/RelationshipCounter';
-import { LoveNoteSection } from '@/components/notes/LoveNoteSection';
-import { DiarySection } from '@/components/home/DiarySection';
-import type { ActivityLog, BucketItem, DiaryEntry, LoveNote, Memory } from '@/components/home/types';
+import { useEffect, useState, useCallback, useRef } from "react";
+import { supabase } from "@/lib/supabase";
+import { FloatingHearts } from "@/components/FloatingHearts";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
+import confetti from "canvas-confetti";
+import { ActivitySection } from "@/components/home/ActivitySection";
+import { SunsetScene } from "@/components/home/StoryIllustrations";
+import { BucketListSection } from "@/components/home/BucketListSection";
+import { HomeHeader } from "@/components/home/HomeHeader";
+import { HugSection } from "@/components/home/HugSection";
+import { IdentityModal } from "@/components/home/IdentityModal";
+import { MemoriesSection } from "@/components/home/MemoriesSection";
+import { MoodSection } from "@/components/home/MoodSection";
+import { RelationshipCounter } from "@/components/home/RelationshipCounter";
+import { LoveNoteSection } from "@/components/notes/LoveNoteSection";
+import { DiarySection } from "@/components/home/DiarySection";
+import type {
+  ActivityLog,
+  BucketItem,
+  DiaryEntry,
+  LoveNote,
+  Memory,
+} from "@/components/home/types";
 
-const VAPID_PUBLIC_KEY = 'BDUq_avuUv7N_Wo1fRo_zYtqQnfjTak61W14G1Zgp-y1LreXJuOWRfPkQTDXoigf3zL5QZ8YQwHG4Uo1dPSpPY8';
+const VAPID_PUBLIC_KEY =
+  "BDUq_avuUv7N_Wo1fRo_zYtqQnfjTak61W14G1Zgp-y1LreXJuOWRfPkQTDXoigf3zL5QZ8YQwHG4Uo1dPSpPY8";
 const HOLD_MATCH_WINDOW_MS = 5000;
 const HOLD_RELEASE_GRACE_MS = 650;
 const HUG_EFFECT_DURATION_MS = 950;
@@ -28,34 +35,40 @@ export default function Home() {
   const [hearts, setHearts] = useState<{ id: number; x: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [mounted, setMounted] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
+  const [changingIdentity, setChangingIdentity] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [showPulse, setShowPulse] = useState(false);
   const [pendingHugs, setPendingHugs] = useState(0);
   const [hugSequence, setHugSequence] = useState(0);
-  const [presenceState, setPresenceState] = useState<Record<string, { isHugging: boolean }>>({});
+  const [presenceState, setPresenceState] = useState<
+    Record<string, { isHugging: boolean }>
+  >({});
   const [specialConnection, setSpecialConnection] = useState(false);
-  const hugChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const hugChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(
+    null,
+  );
   const stopHuggingTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hugEffectTimerRef = useRef<NodeJS.Timeout | null>(null);
   const holdSignalsRef = useRef<Record<string, number>>({});
-  const heartShapeRef = useRef<ReturnType<typeof confetti.shapeFromPath> | null>(null);
+  const heartShapeRef = useRef<ReturnType<
+    typeof confetti.shapeFromPath
+  > | null>(null);
   const [userName, setUserName] = useState<string | null>(() => {
     try {
-      return localStorage.getItem('user_name');
+      return localStorage.getItem("user_name");
     } catch {
       return null;
     }
   });
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [bucketItems, setBucketItems] = useState<BucketItem[]>([]);
-  const [newTitle, setNewTitle] = useState('');
+  const [newTitle, setNewTitle] = useState("");
   const [memories, setMemories] = useState<Memory[]>([]);
-  const [newMemTitle, setNewMemTitle] = useState('');
-  const [newMemContent, setNewMemContent] = useState('');
+  const [newMemTitle, setNewMemTitle] = useState("");
+  const [newMemContent, setNewMemContent] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
   const [displayCount, setDisplayCount] = useState(6);
   const [isSubscribed, setIsSubscribed] = useState(false);
@@ -66,8 +79,10 @@ export default function Home() {
   const [diaryEntries, setDiaryEntries] = useState<DiaryEntry[]>([]);
 
   const urlBase64ToUint8Array = (base64String: string) => {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding)
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
     const rawData = window.atob(base64);
     const outputArray = new Uint8Array(rawData.length);
     for (let i = 0; i < rawData.length; ++i) {
@@ -77,18 +92,20 @@ export default function Home() {
   };
 
   const subscribeToPush = async () => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      alert("Tính năng này yêu cầu trình duyệt hỗ trợ Push API. Nếu bạn dùng iPhone, hãy chọn 'Thêm vào màn hình chính' (Add to Home Screen) để sử dụng nhé!");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      alert(
+        "Tính năng này yêu cầu trình duyệt hỗ trợ Push API. Nếu bạn dùng iPhone, hãy chọn 'Thêm vào màn hình chính' (Add to Home Screen) để sử dụng nhé!",
+      );
       return;
     }
 
     try {
       const registration = await navigator.serviceWorker.ready;
-      
+
       // Request permission
       const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        console.warn('Notification permission denied');
+      if (permission !== "granted") {
+        console.warn("Notification permission denied");
         return;
       }
 
@@ -103,23 +120,26 @@ export default function Home() {
       }
 
       // Save subscription to Supabase
-      const user = userName ?? 'Ẩn danh';
-      await supabase.from('push_subscriptions').upsert({
-        user_name: user,
-        subscription: subscription.toJSON(),
-      }, { onConflict: 'user_name' });
+      const user = userName ?? "Ẩn danh";
+      await supabase.from("push_subscriptions").upsert(
+        {
+          user_name: user,
+          subscription: subscription.toJSON(),
+        },
+        { onConflict: "user_name" },
+      );
 
       setIsSubscribed(true);
-      console.log('Push notification subscribed!');
+      console.log("Push notification subscribed!");
     } catch (error) {
-      console.error('Error subscribing to push notifications:', error);
+      console.error("Error subscribing to push notifications:", error);
     }
   };
 
   useEffect(() => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').then((registration) => {
-        console.log('Service Worker registered with scope:', registration.scope);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch((error) => {
+        console.warn("Service Worker registration unavailable:", error);
       });
     }
   }, []);
@@ -133,15 +153,23 @@ export default function Home() {
     const fetchLoveNote = async () => {
       setLoveNoteLoading(true);
       try {
-        const requestedId = new URLSearchParams(window.location.search).get('note');
+        const requestedId = new URLSearchParams(window.location.search).get(
+          "note",
+        );
         const baseQuery = supabase
-          .from('love_notes')
-          .select('id,sender_name,recipient_name,storage_path,caption,created_at,expires_at,seen_at')
-          .gt('expires_at', new Date().toISOString());
+          .from("love_notes")
+          .select(
+            "id,sender_name,recipient_name,storage_path,caption,created_at,expires_at,seen_at",
+          )
+          .gt("expires_at", new Date().toISOString());
 
-        const { data, error } = requestedId && /^\d+$/.test(requestedId)
-          ? await baseQuery.eq('id', Number(requestedId)).maybeSingle()
-          : await baseQuery.order('created_at', { ascending: false }).limit(1).maybeSingle();
+        const { data, error } =
+          requestedId && /^\d+$/.test(requestedId)
+            ? await baseQuery.eq("id", Number(requestedId)).maybeSingle()
+            : await baseQuery
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
 
         if (error) throw error;
         if (!data) {
@@ -152,23 +180,24 @@ export default function Home() {
         const note = data as LoveNote;
         const secondsUntilExpiry = Math.max(
           60,
-          Math.ceil((new Date(note.expires_at).getTime() - Date.now()) / 1000)
+          Math.ceil((new Date(note.expires_at).getTime() - Date.now()) / 1000),
         );
-        const { data: signedUrlData, error: signedUrlError } = await supabase.storage
-          .from('love_notes')
-          .createSignedUrl(note.storage_path, secondsUntilExpiry);
+        const { data: signedUrlData, error: signedUrlError } =
+          await supabase.storage
+            .from("love_notes")
+            .createSignedUrl(note.storage_path, secondsUntilExpiry);
 
         if (signedUrlError) throw signedUrlError;
         setLoveNote({ ...note, image_url: signedUrlData.signedUrl });
 
         if (note.recipient_name === userName && !note.seen_at) {
           await supabase
-            .from('love_notes')
+            .from("love_notes")
             .update({ seen_at: new Date().toISOString() })
-            .eq('id', note.id);
+            .eq("id", note.id);
         }
       } catch (error) {
-        console.error('Error fetching love note:', error);
+        console.error("Error fetching love note:", error);
         setLoveNote(null);
       } finally {
         setLoveNoteLoading(false);
@@ -177,14 +206,15 @@ export default function Home() {
 
     fetchLoveNote();
     const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') fetchLoveNote();
+      if (document.visibilityState === "visible") fetchLoveNote();
     };
-    document.addEventListener('visibilitychange', refreshWhenVisible);
-    return () => document.removeEventListener('visibilitychange', refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () =>
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
   }, [userName]);
 
   const computeElapsed = () => {
-    const start = new Date(2025, 8, 15).getTime();
+    const start = new Date("2025-09-15T00:00:00+07:00").getTime();
     const diff = Math.max(0, Date.now() - start);
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
     const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
@@ -195,6 +225,7 @@ export default function Home() {
   const [elapsed, setElapsed] = useState(computeElapsed);
 
   const triggerHearts = useCallback(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = Date.now();
     const newHearts = Array.from({ length: 5 }).map((_, i) => ({
       id: id + i,
@@ -209,10 +240,8 @@ export default function Home() {
 
   useEffect(() => {
     const id = setTimeout(() => setMounted(true), 0);
-    const splashId = setTimeout(() => setShowSplash(false), 3500);
     return () => {
       clearTimeout(id);
-      clearTimeout(splashId);
     };
   }, []);
 
@@ -227,39 +256,39 @@ export default function Home() {
   useEffect(() => {
     const fetchBucket = async () => {
       const { data } = await supabase
-        .from('bucket_list')
-        .select('id,title,created_by,is_completed,created_at')
-        .order('created_at', { ascending: false });
+        .from("bucket_list")
+        .select("id,title,created_by,is_completed,created_at")
+        .order("created_at", { ascending: false });
       if (data) setBucketItems(data as BucketItem[]);
     };
     fetchBucket();
     const bucketChannel = supabase
-      .channel('bucket-list')
+      .channel("bucket-list")
       .on(
-        'postgres_changes' as const,
-        { event: 'INSERT', schema: 'public', table: 'bucket_list' },
+        "postgres_changes" as const,
+        { event: "INSERT", schema: "public", table: "bucket_list" },
         (payload: unknown) => {
-          const p = payload as { new: BucketItem }
+          const p = payload as { new: BucketItem };
           setBucketItems((prev) => [p.new, ...prev]);
-        }
+        },
       )
       .on(
-        'postgres_changes' as const,
-        { event: 'UPDATE', schema: 'public', table: 'bucket_list' },
+        "postgres_changes" as const,
+        { event: "UPDATE", schema: "public", table: "bucket_list" },
         (payload: unknown) => {
-          const p = payload as { new: BucketItem }
+          const p = payload as { new: BucketItem };
           setBucketItems((prev) =>
-            prev.map((it) => (it.id === p.new.id ? p.new : it))
+            prev.map((it) => (it.id === p.new.id ? p.new : it)),
           );
-        }
+        },
       )
       .on(
-        'postgres_changes' as const,
-        { event: 'DELETE', schema: 'public', table: 'bucket_list' },
+        "postgres_changes" as const,
+        { event: "DELETE", schema: "public", table: "bucket_list" },
         (payload: unknown) => {
-          const p = payload as { old: { id: number } }
+          const p = payload as { old: { id: number } };
           setBucketItems((prev) => prev.filter((it) => it.id !== p.old.id));
-        }
+        },
       )
       .subscribe();
     return () => {
@@ -270,38 +299,40 @@ export default function Home() {
   useEffect(() => {
     const fetchMemories = async () => {
       const { data } = await supabase
-        .from('memories')
-        .select('id,title,content,media_url,media_type,created_by,created_at')
-        .order('created_at', { ascending: false });
+        .from("memories")
+        .select("id,title,content,media_url,media_type,created_by,created_at")
+        .order("created_at", { ascending: false });
       if (data) setMemories(data as Memory[]);
     };
     fetchMemories();
 
     const memoriesChannel = supabase
-      .channel('memories-updates')
+      .channel("memories-updates")
       .on(
-        'postgres_changes' as const,
-        { event: 'INSERT', schema: 'public', table: 'memories' },
+        "postgres_changes" as const,
+        { event: "INSERT", schema: "public", table: "memories" },
         (payload: unknown) => {
-          const p = payload as { new: Memory }
+          const p = payload as { new: Memory };
           setMemories((prev) => [p.new, ...prev]);
-        }
+        },
       )
       .on(
-        'postgres_changes' as const,
-        { event: 'UPDATE', schema: 'public', table: 'memories' },
+        "postgres_changes" as const,
+        { event: "UPDATE", schema: "public", table: "memories" },
         (payload: unknown) => {
-          const p = payload as { new: Memory }
-          setMemories((prev) => prev.map(m => m.id === p.new.id ? p.new : m));
-        }
+          const p = payload as { new: Memory };
+          setMemories((prev) =>
+            prev.map((m) => (m.id === p.new.id ? p.new : m)),
+          );
+        },
       )
       .on(
-        'postgres_changes' as const,
-        { event: 'DELETE', schema: 'public', table: 'memories' },
+        "postgres_changes" as const,
+        { event: "DELETE", schema: "public", table: "memories" },
         (payload: unknown) => {
-          const p = payload as { old: { id: number } }
-          setMemories((prev) => prev.filter(m => m.id !== p.old.id));
-        }
+          const p = payload as { old: { id: number } };
+          setMemories((prev) => prev.filter((m) => m.id !== p.old.id));
+        },
       )
       .subscribe();
 
@@ -313,48 +344,55 @@ export default function Home() {
   useEffect(() => {
     const fetchDiary = async () => {
       const { data, error } = await supabase
-        .from('diary_entries')
-        .select('id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at')
-        .order('day_number', { ascending: false })
-        .order('created_at', { ascending: false });
+        .from("diary_entries")
+        .select(
+          "id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at",
+        )
+        .order("day_number", { ascending: false })
+        .order("created_at", { ascending: false });
       if (data) {
         setDiaryEntries(data as DiaryEntry[]);
       } else if (error) {
-        console.error('Error fetching diary entries:', error);
+        console.error("Error fetching diary entries:", error);
       }
     };
     fetchDiary();
 
     const diaryChannel = supabase
-      .channel('diary-entries-channel')
+      .channel("diary-entries-channel")
       .on(
-        'postgres_changes' as const,
-        { event: 'INSERT', schema: 'public', table: 'diary_entries' },
+        "postgres_changes" as const,
+        { event: "INSERT", schema: "public", table: "diary_entries" },
         (payload: unknown) => {
           const p = payload as { new: DiaryEntry };
           setDiaryEntries((prev) => {
             if (prev.some((e) => e.id === p.new.id)) return prev;
             return [p.new, ...prev].sort(
-              (a, b) => b.day_number - a.day_number || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+              (a, b) =>
+                b.day_number - a.day_number ||
+                new Date(b.created_at).getTime() -
+                  new Date(a.created_at).getTime(),
             );
           });
-        }
+        },
       )
       .on(
-        'postgres_changes' as const,
-        { event: 'UPDATE', schema: 'public', table: 'diary_entries' },
+        "postgres_changes" as const,
+        { event: "UPDATE", schema: "public", table: "diary_entries" },
         (payload: unknown) => {
           const p = payload as { new: DiaryEntry };
-          setDiaryEntries((prev) => prev.map((it) => (it.id === p.new.id ? p.new : it)));
-        }
+          setDiaryEntries((prev) =>
+            prev.map((it) => (it.id === p.new.id ? p.new : it)),
+          );
+        },
       )
       .on(
-        'postgres_changes' as const,
-        { event: 'DELETE', schema: 'public', table: 'diary_entries' },
+        "postgres_changes" as const,
+        { event: "DELETE", schema: "public", table: "diary_entries" },
         (payload: unknown) => {
           const p = payload as { old: { id: number } };
           setDiaryEntries((prev) => prev.filter((it) => it.id !== p.old.id));
-        }
+        },
       )
       .subscribe();
 
@@ -366,21 +404,23 @@ export default function Home() {
   const addBucketItem = async () => {
     const t = newTitle.trim();
     if (!t) return;
-    const creator = userName ?? 'Ẩn danh';
-    await supabase.from('bucket_list').insert({ title: t, created_by: creator, is_completed: false });
-    setNewTitle('');
+    const creator = userName ?? "Ẩn danh";
+    await supabase
+      .from("bucket_list")
+      .insert({ title: t, created_by: creator, is_completed: false });
+    setNewTitle("");
   };
 
   const uploadFile = async (file: File) => {
-    const fileExt = file.name.split('.').pop();
+    const fileExt = file.name.split(".").pop();
     const fileName = `${Math.random()}.${fileExt}`;
     const filePath = `${fileName}`;
 
     const { error: uploadError } = await supabase.storage
-      .from('memories_assets')
+      .from("memories_assets")
       .upload(filePath, file, {
-        cacheControl: '3600',
-        upsert: false
+        cacheControl: "3600",
+        upsert: false,
       });
 
     if (uploadError) {
@@ -388,7 +428,7 @@ export default function Home() {
     }
 
     const { data } = supabase.storage
-      .from('memories_assets')
+      .from("memories_assets")
       .getPublicUrl(filePath);
 
     return data.publicUrl;
@@ -398,41 +438,42 @@ export default function Home() {
     const t = newMemTitle.trim();
     const c = newMemContent.trim();
     if (!t || !c) return;
-    
+
     setUploading(true);
     try {
       let media_url = undefined;
-      let media_type: 'image' | 'audio' | undefined = undefined;
+      let media_type: "image" | "audio" | undefined = undefined;
 
       if (selectedFile) {
         media_url = await uploadFile(selectedFile);
-        media_type = selectedFile.type.startsWith('image/') ? 'image' : 'audio';
+        media_type = selectedFile.type.startsWith("image/") ? "image" : "audio";
       }
 
-      const creator = userName ?? 'Ẩn danh';
-      await supabase.from('memories').insert({
+      const creator = userName ?? "Ẩn danh";
+      await supabase.from("memories").insert({
         title: t,
         content: c,
         created_by: creator,
         media_url,
-        media_type
+        media_type,
       });
-      
+
       // Success effect
       confetti({
+        disableForReducedMotion: true,
         particleCount: 100,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ['#fb7185', '#fda4af', '#fff']
+        colors: ["#fb7185", "#fda4af", "#fff"],
       });
 
-      setNewMemTitle('');
-      setNewMemContent('');
+      setNewMemTitle("");
+      setNewMemContent("");
       setSelectedFile(null);
       setIsFormOpen(false);
     } catch (error) {
-      console.error('Error adding memory:', error);
-      alert('Có lỗi xảy ra khi tải lên tệp tin.');
+      console.error("Error adding memory:", error);
+      alert("Có lỗi xảy ra khi tải lên tệp tin.");
     } finally {
       setUploading(false);
     }
@@ -443,7 +484,7 @@ export default function Home() {
     const t = newMemTitle.trim();
     const c = newMemContent.trim();
     if (!t || !c) return;
-    
+
     setUploading(true);
     try {
       let media_url = editingMemory.media_url;
@@ -451,23 +492,27 @@ export default function Home() {
 
       if (selectedFile) {
         media_url = await uploadFile(selectedFile);
-        media_type = selectedFile.type.startsWith('image/') ? 'image' : 'audio';
+        media_type = selectedFile.type.startsWith("image/") ? "image" : "audio";
       }
 
-      await supabase.from('memories').update({
-        title: t,
-        content: c,
-        media_url,
-        media_type
-      }).eq('id', editingMemory.id);
-      
+      await supabase
+        .from("memories")
+        .update({
+          title: t,
+          content: c,
+          media_url,
+          media_type,
+        })
+        .eq("id", editingMemory.id);
+
       setEditingMemory(null);
-      setNewMemTitle('');
-      setNewMemContent('');
+      setIsFormOpen(false);
+      setNewMemTitle("");
+      setNewMemContent("");
       setSelectedFile(null);
     } catch (error) {
-      console.error('Error updating memory:', error);
-      alert('Có lỗi xảy ra khi cập nhật kỷ niệm.');
+      console.error("Error updating memory:", error);
+      alert("Có lỗi xảy ra khi cập nhật kỷ niệm.");
     } finally {
       setUploading(false);
     }
@@ -477,70 +522,83 @@ export default function Home() {
     if (!userName) return false;
 
     setSendingLoveNote(true);
-    const recipientName = userName === 'Quang' ? 'Linh' : 'Quang';
+    const recipientName = userName === "Quang" ? "Linh" : "Quang";
     const fileName = `${Date.now()}-${crypto.randomUUID()}.png`;
     const storagePath = `${recipientName.toLowerCase()}/${fileName}`;
 
     try {
       const { error: uploadError } = await supabase.storage
-        .from('love_notes')
+        .from("love_notes")
         .upload(storagePath, image, {
-          cacheControl: '3600',
-          contentType: 'image/png',
+          cacheControl: "3600",
+          contentType: "image/png",
           upsert: false,
         });
 
       if (uploadError) throw uploadError;
 
       const { data, error: insertError } = await supabase
-        .from('love_notes')
+        .from("love_notes")
         .insert({
           sender_name: userName,
           recipient_name: recipientName,
           storage_path: storagePath,
           caption: caption || null,
         })
-        .select('id,sender_name,recipient_name,storage_path,caption,created_at,expires_at,seen_at')
+        .select(
+          "id,sender_name,recipient_name,storage_path,caption,created_at,expires_at,seen_at",
+        )
         .single();
 
       if (insertError) {
-        await supabase.storage.from('love_notes').remove([storagePath]);
+        await supabase.storage.from("love_notes").remove([storagePath]);
         throw insertError;
       }
 
       const note = data as LoveNote;
       const secondsUntilExpiry = Math.max(
         60,
-        Math.ceil((new Date(note.expires_at).getTime() - Date.now()) / 1000)
+        Math.ceil((new Date(note.expires_at).getTime() - Date.now()) / 1000),
       );
-      const { data: signedUrlData, error: signedUrlError } = await supabase.storage
-        .from('love_notes')
-        .createSignedUrl(storagePath, secondsUntilExpiry);
+      const { data: signedUrlData, error: signedUrlError } =
+        await supabase.storage
+          .from("love_notes")
+          .createSignedUrl(storagePath, secondsUntilExpiry);
 
       if (signedUrlError) {
-        console.error('Love note saved but preview URL failed:', signedUrlError);
+        console.error(
+          "Love note saved but preview URL failed:",
+          signedUrlError,
+        );
         setLoveNote(note);
       } else {
         setLoveNote({ ...note, image_url: signedUrlData.signedUrl });
       }
 
-      const { error: pushError } = await supabase.functions.invoke('send-push', {
-        body: { table: 'love_notes', record: note },
-      });
+      const { error: pushError } = await supabase.functions.invoke(
+        "send-push",
+        {
+          body: { table: "love_notes", record: note },
+        },
+      );
       if (pushError) {
-        console.error('Love note saved but push notification failed:', pushError);
+        console.error(
+          "Love note saved but push notification failed:",
+          pushError,
+        );
       }
 
       confetti({
+        disableForReducedMotion: true,
         particleCount: 70,
         spread: 58,
         origin: { y: 0.68 },
-        colors: ['#b84460', '#e76c7c', '#f9dadd', '#fff8f3'],
+        colors: ["#b84460", "#e76c7c", "#f9dadd", "#fff8f3"],
       });
       return true;
     } catch (error) {
-      console.error('Error sending love note:', error);
-      alert('Chưa gửi được lời nhắn. Bạn thử lại giúp mình nhé.');
+      console.error("Error sending love note:", error);
+      alert("Chưa gửi được lời nhắn. Bạn thử lại giúp mình nhé.");
       return false;
     } finally {
       setSendingLoveNote(false);
@@ -548,8 +606,8 @@ export default function Home() {
   };
 
   const deleteMemory = async (id: number) => {
-    if (confirm('Bạn có chắc chắn muốn xóa kỷ niệm này không?')) {
-      await supabase.from('memories').delete().eq('id', id);
+    if (confirm("Bạn có chắc chắn muốn xóa kỷ niệm này không?")) {
+      await supabase.from("memories").delete().eq("id", id);
     }
   };
 
@@ -562,26 +620,57 @@ export default function Home() {
 
   const cancelEditing = () => {
     setEditingMemory(null);
-    setNewMemTitle('');
-    setNewMemContent('');
+    setIsFormOpen(false);
+    setNewMemTitle("");
+    setNewMemContent("");
+    setSelectedFile(null);
     setIsFormOpen(false);
   };
 
-  const filteredMemories = memories.filter(mem => 
-    mem.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    mem.content.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredMemories = memories.filter(
+    (mem) =>
+      mem.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      mem.content.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const toggleBucketItem = async (item: BucketItem) => {
-    await supabase.from('bucket_list').update({ is_completed: !item.is_completed }).eq('id', item.id);
+    setBucketItems((previous) =>
+      previous.map((goal) =>
+        goal.id === item.id
+          ? { ...goal, is_completed: !item.is_completed }
+          : goal,
+      ),
+    );
+    const { error } = await supabase
+      .from("bucket_list")
+      .update({ is_completed: !item.is_completed })
+      .eq("id", item.id);
+    if (error) {
+      setBucketItems((previous) =>
+        previous.map((goal) =>
+          goal.id === item.id
+            ? { ...goal, is_completed: item.is_completed }
+            : goal,
+        ),
+      );
+      console.error("Error updating goal:", error);
+    } else if (!item.is_completed) {
+      confetti({
+        particleCount: 28,
+        spread: 45,
+        origin: { y: 0.65 },
+        colors: ["#efafbb", "#b8cd9b", "#fff7ed"],
+        disableForReducedMotion: true,
+      });
+    }
   };
 
   const deleteBucketItem = async (id: number) => {
-    await supabase.from('bucket_list').delete().eq('id', id);
+    await supabase.from("bucket_list").delete().eq("id", id);
   };
 
   const deleteCompletedItems = async () => {
-    await supabase.from('bucket_list').delete().eq('is_completed', true);
+    await supabase.from("bucket_list").delete().eq("is_completed", true);
   };
 
   const addDiaryEntry = async (entry: {
@@ -590,9 +679,9 @@ export default function Home() {
     content: string;
     mood_tag?: string;
   }) => {
-    const author = userName ?? 'Ẩn danh';
+    const author = userName ?? "Ẩn danh";
     const { data, error } = await supabase
-      .from('diary_entries')
+      .from("diary_entries")
       .insert({
         author_name: author,
         day_number: entry.day_number,
@@ -601,12 +690,14 @@ export default function Home() {
         mood_tag: entry.mood_tag ?? null,
         reactions: { Quang: null, Linh: null },
       })
-      .select('id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at')
+      .select(
+        "id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at",
+      )
       .single();
 
     if (error) {
-      console.error('Error adding diary entry:', error);
-      alert('Chưa lưu được dòng nhật ký. Bạn kiểm tra lại nhé.');
+      console.error("Error adding diary entry:", error);
+      alert("Chưa lưu được dòng nhật ký. Bạn kiểm tra lại nhé.");
       return;
     }
 
@@ -614,57 +705,74 @@ export default function Home() {
       setDiaryEntries((prev) => {
         if (prev.some((e) => e.id === data.id)) return prev;
         return [data as DiaryEntry, ...prev].sort(
-          (a, b) => b.day_number - a.day_number || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          (a, b) =>
+            b.day_number - a.day_number ||
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
         );
       });
     }
 
     confetti({
+      disableForReducedMotion: true,
       particleCount: 55,
       spread: 60,
       origin: { y: 0.65 },
-      colors: ['#b84460', '#e76c7c', '#fda4af'],
+      colors: ["#b84460", "#e76c7c", "#fda4af"],
     });
 
     await insertLog(`vừa ghi nhật ký Ngày ${entry.day_number}`);
 
     try {
-      await supabase.functions.invoke('send-push', {
-        body: { table: 'diary_entries', record: { ...data, author_name: author } },
+      await supabase.functions.invoke("send-push", {
+        body: {
+          table: "diary_entries",
+          record: { ...data, author_name: author },
+        },
       });
     } catch {
       // Best-effort push notification
     }
   };
 
-  const updateDiaryEntry = async (id: number, content: string, mood_tag?: string) => {
+  const updateDiaryEntry = async (
+    id: number,
+    content: string,
+    mood_tag?: string,
+  ) => {
     const { data, error } = await supabase
-      .from('diary_entries')
+      .from("diary_entries")
       .update({
         content,
         mood_tag: mood_tag ?? null,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', id)
-      .select('id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at')
+      .eq("id", id)
+      .select(
+        "id,author_name,entry_date,day_number,content,mood_tag,reactions,created_at,updated_at",
+      )
       .single();
 
     if (error) {
-      console.error('Error updating diary entry:', error);
-      alert('Chưa cập nhật được dòng nhật ký.');
+      console.error("Error updating diary entry:", error);
+      alert("Chưa cập nhật được dòng nhật ký.");
       return;
     }
 
     if (data) {
-      setDiaryEntries((prev) => prev.map((item) => (item.id === id ? (data as DiaryEntry) : item)));
+      setDiaryEntries((prev) =>
+        prev.map((item) => (item.id === id ? (data as DiaryEntry) : item)),
+      );
     }
   };
 
   const deleteDiaryEntry = async (id: number) => {
-    const { error } = await supabase.from('diary_entries').delete().eq('id', id);
+    const { error } = await supabase
+      .from("diary_entries")
+      .delete()
+      .eq("id", id);
     if (error) {
-      console.error('Error deleting diary entry:', error);
-      alert('Chưa xóa được dòng nhật ký.');
+      console.error("Error deleting diary entry:", error);
+      alert("Chưa xóa được dòng nhật ký.");
       return;
     }
     setDiaryEntries((prev) => prev.filter((item) => item.id !== id));
@@ -684,22 +792,26 @@ export default function Home() {
 
     // Optimistic update
     setDiaryEntries((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, reactions: updatedReactions } : e))
+      prev.map((e) =>
+        e.id === id ? { ...e, reactions: updatedReactions } : e,
+      ),
     );
 
     const { error } = await supabase
-      .from('diary_entries')
+      .from("diary_entries")
       .update({
         reactions: updatedReactions,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', id);
+      .eq("id", id);
 
     if (error) {
-      console.error('Error reacting to diary entry:', error);
+      console.error("Error reacting to diary entry:", error);
       // Revert on error
       setDiaryEntries((prev) =>
-        prev.map((e) => (e.id === id ? { ...e, reactions: target.reactions } : e))
+        prev.map((e) =>
+          e.id === id ? { ...e, reactions: target.reactions } : e,
+        ),
       );
     }
   };
@@ -707,7 +819,8 @@ export default function Home() {
   const fireHeartConfetti = useCallback(() => {
     try {
       if (!heartShapeRef.current) {
-        const heartPath = 'M24 42C24 42 6 32 6 18C6 12.477 10.477 8 16 8C19.534 8 22.706 9.797 24 12.5C25.294 9.797 28.466 8 32 8C37.523 8 42 12.477 42 18C42 32 24 42 24 42Z';
+        const heartPath =
+          "M24 42C24 42 6 32 6 18C6 12.477 10.477 8 16 8C19.534 8 22.706 9.797 24 12.5C25.294 9.797 28.466 8 32 8C37.523 8 42 12.477 42 18C42 32 24 42 24 42Z";
         heartShapeRef.current = confetti.shapeFromPath({ path: heartPath });
       }
       if (!heartShapeRef.current) return;
@@ -717,9 +830,10 @@ export default function Home() {
         const drift = (Math.random() - 0.5) * 0.6;
         const gravity = 0.4 + Math.random() * 0.5;
         confetti({
+          disableForReducedMotion: true,
           shapes: [heartShape],
           particleCount: 1,
-          colors: ['#FF0000'],
+          colors: ["#FF0000"],
           scalar: 3.5,
           origin: { x: 0.5, y: 0.7 },
           drift,
@@ -758,7 +872,7 @@ export default function Home() {
   }, []);
 
   const registerHoldSignal = useCallback((name: string, isHugging: boolean) => {
-    if (!isHugging || (name !== 'Quang' && name !== 'Linh')) return;
+    if (!isHugging || (name !== "Quang" && name !== "Linh")) return;
 
     const now = Date.now();
     holdSignalsRef.current[name] = now;
@@ -777,25 +891,25 @@ export default function Home() {
 
   const insertLog = useCallback(
     async (content: string) => {
-      const name = userName ?? 'Ẩn danh';
-      await supabase.from('mood_logs').insert({ content, user_name: name });
+      const name = userName ?? "Ẩn danh";
+      await supabase.from("mood_logs").insert({ content, user_name: name });
     },
-    [userName]
+    [userName],
   );
 
   // Fetch initial mood
   useEffect(() => {
     const fetchMood = async () => {
       const { data, error } = await supabase
-        .from('moods')
-        .select('mood_level')
-        .eq('id', 1)
+        .from("moods")
+        .select("mood_level")
+        .eq("id", 1)
         .single();
 
       if (data) {
         setMood(data.mood_level);
       } else if (error) {
-        console.error('Error fetching mood:', JSON.stringify(error, null, 2));
+        console.error("Error fetching mood:", JSON.stringify(error, null, 2));
         // Optional: Create row if not exists (usually better to do in SQL setup)
       }
       setLoading(false);
@@ -808,65 +922,68 @@ export default function Home() {
   useEffect(() => {
     // 1. Listen to DB changes for Mood
     const moodSubscription = supabase
-      .channel('mood-updates')
+      .channel("mood-updates")
       .on(
-        'postgres_changes',
+        "postgres_changes",
         {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'moods',
-          filter: 'id=eq.1',
+          event: "UPDATE",
+          schema: "public",
+          table: "moods",
+          filter: "id=eq.1",
         },
         (payload) => {
-          if (payload.new && typeof payload.new.mood_level === 'number') {
+          if (payload.new && typeof payload.new.mood_level === "number") {
             setMood(payload.new.mood_level);
           }
-        }
+        },
       )
       .subscribe();
 
     // 2. Listen to Broadcast for Hugs (self + others)
-    const hugChannel = supabase.channel('global_hug_channel', {
-      config: { 
+    const hugChannel = supabase.channel("global_hug_channel", {
+      config: {
         broadcast: { self: true },
-        presence: { key: userName ?? 'Ẩn danh' }
+        presence: { key: userName ?? "Ẩn danh" },
       },
     });
     hugChannelRef.current = hugChannel;
 
     hugChannel
-      .on('broadcast', { event: 'hug_sync_event' }, () => {
+      .on("broadcast", { event: "hug_sync_event" }, () => {
         enqueueHugEffect();
       })
-      .on('broadcast', { event: 'hug_hold_event' }, (message) => {
-        const payload = message.payload as { userName?: string; isHugging?: boolean };
+      .on("broadcast", { event: "hug_hold_event" }, (message) => {
+        const payload = message.payload as {
+          userName?: string;
+          isHugging?: boolean;
+        };
         if (payload.userName) {
           registerHoldSignal(payload.userName, payload.isHugging === true);
         }
       })
-      .on('presence', { event: 'sync' }, () => {
+      .on("presence", { event: "sync" }, () => {
         const state = hugChannel.presenceState<{ isHugging: boolean }>();
-        console.log('Presence synced:', state); // Debug log
+        console.log("Presence synced:", state); // Debug log
         const newState: Record<string, { isHugging: boolean }> = {};
-        
-        Object.keys(state).forEach(key => {
+
+        Object.keys(state).forEach((key) => {
           // Dùng some() để kiểm tra nếu ít nhất một phiên kết nối đang hugging
-          newState[key] = { isHugging: state[key].some(p => p.isHugging) };
+          newState[key] = { isHugging: state[key].some((p) => p.isHugging) };
         });
-        
+
         setPresenceState(newState);
-        
+
         // Logic Kết nối: Check if both Quang and Linh are hugging
-        const isQuangHugging = newState['Quang']?.isHugging || false;
-        const isLinhHugging = newState['Linh']?.isHugging || false;
-        
+        const isQuangHugging = newState["Quang"]?.isHugging || false;
+        const isLinhHugging = newState["Linh"]?.isHugging || false;
+
         // Presence remains the source of truth for live indicators. Once a
         // connection is found, keep the celebration latched instead of
         // immediately turning it off on a slower follow-up sync.
         if (isQuangHugging && isLinhHugging) setSpecialConnection(true);
       })
       .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
+        if (status === "SUBSCRIBED") {
           await hugChannel.track({ isHugging: false });
         }
       });
@@ -874,30 +991,33 @@ export default function Home() {
     return () => {
       moodSubscription.unsubscribe();
       if (hugChannelRef.current) hugChannelRef.current.unsubscribe();
-      if (stopHuggingTimerRef.current) clearTimeout(stopHuggingTimerRef.current);
+      if (stopHuggingTimerRef.current)
+        clearTimeout(stopHuggingTimerRef.current);
     };
   }, [enqueueHugEffect, registerHoldSignal, userName]);
 
   useEffect(() => {
     const fetchLogs = async () => {
       const { data } = await supabase
-        .from('mood_logs')
-        .select('content,user_name,created_at')
-        .order('created_at', { ascending: false })
+        .from("mood_logs")
+        .select("content,user_name,created_at")
+        .order("created_at", { ascending: false })
         .limit(10);
       if (data) setLogs(data);
     };
     fetchLogs();
 
     const logsChannel = supabase
-      .channel('mood-logs')
+      .channel("mood-logs")
       .on(
-        'postgres_changes' as const,
-        { event: 'INSERT', schema: 'public', table: 'mood_logs' },
+        "postgres_changes" as const,
+        { event: "INSERT", schema: "public", table: "mood_logs" },
         (payload: unknown) => {
-          const p = payload as { new: { content: string; user_name: string; created_at: string } }
+          const p = payload as {
+            new: { content: string; user_name: string; created_at: string };
+          };
           setLogs((prev) => [p.new, ...prev].slice(0, 10));
-        }
+        },
       )
       .subscribe();
 
@@ -905,7 +1025,6 @@ export default function Home() {
       logsChannel.unsubscribe();
     };
   }, []);
-
 
   const handleMoodChange = (value: number[]) => {
     setMood(value[0]);
@@ -915,37 +1034,39 @@ export default function Home() {
     const newMood = value[0];
     // Update DB
     const { error } = await supabase
-      .from('moods')
+      .from("moods")
       .update({ mood_level: newMood, last_updated: new Date().toISOString() })
-      .eq('id', 1);
+      .eq("id", 1);
 
     if (error) {
-      console.error('Error updating mood:', error);
+      console.error("Error updating mood:", error);
     }
     await insertLog(`đã cập nhật tâm trạng thành ${newMood}`);
   };
 
   const sendHug = async () => {
     // Local feedback is handled via broadcast (self: true)
-    
+
     // Send to other user
     if (!hugChannelRef.current) {
-      hugChannelRef.current = supabase.channel('global_hug_channel', {
-        config: { 
-          broadcast: { self: true },
-          presence: { key: userName ?? 'Ẩn danh' }
-        },
-      }).subscribe();
+      hugChannelRef.current = supabase
+        .channel("global_hug_channel", {
+          config: {
+            broadcast: { self: true },
+            presence: { key: userName ?? "Ẩn danh" },
+          },
+        })
+        .subscribe();
     }
-    
-    const sender = userName ?? 'Quang';
+
+    const sender = userName ?? "Quang";
     await hugChannelRef.current.send({
-      type: 'broadcast',
-      event: 'hug_sync_event',
+      type: "broadcast",
+      event: "hug_sync_event",
       payload: { from: sender },
     });
-    
-    await insertLog('vừa gửi một cái ôm');
+
+    await insertLog("vừa gửi một cái ôm");
   };
 
   const startHugging = async () => {
@@ -957,15 +1078,15 @@ export default function Home() {
     const channel = hugChannelRef.current;
     if (!channel) return;
 
-    const sender = userName ?? 'Ẩn danh';
+    const sender = userName ?? "Ẩn danh";
     registerHoldSignal(sender, true);
 
     // Broadcast gives the other device a fast handshake while Presence keeps
     // the durable live state and online indicators in sync.
     await Promise.all([
       channel.send({
-        type: 'broadcast',
-        event: 'hug_hold_event',
+        type: "broadcast",
+        event: "hug_hold_event",
         payload: { userName: sender, isHugging: true },
       }),
       channel.track({ isHugging: true }),
@@ -977,13 +1098,13 @@ export default function Home() {
 
     stopHuggingTimerRef.current = setTimeout(async () => {
       const channel = hugChannelRef.current;
-      const sender = userName ?? 'Ẩn danh';
+      const sender = userName ?? "Ẩn danh";
 
       if (channel) {
         await Promise.all([
           channel.send({
-            type: 'broadcast',
-            event: 'hug_hold_event',
+            type: "broadcast",
+            event: "hug_hold_event",
             payload: { userName: sender, isHugging: false },
           }),
           channel.track({ isHugging: false }),
@@ -999,11 +1120,11 @@ export default function Home() {
     if (specialConnection) {
       // Haptic Feedback: Nhịp tim khi kết nối thành công
       try {
-        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
           navigator.vibrate([200, 100, 200]);
         }
       } catch {
-        console.log('Vibrate not supported');
+        console.log("Vibrate not supported");
       }
 
       timer = setTimeout(() => {
@@ -1018,42 +1139,11 @@ export default function Home() {
   }
 
   return (
-    <>
-      <AnimatePresence>
-        {showSplash && (
-          <motion.div
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8, ease: 'easeInOut' }}
-            className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_35%,#fffdf9_0%,#fde9ea_48%,#f6cbd0_100%)] px-6 text-center"
-          >
-            <div className="absolute -left-20 top-1/3 h-56 w-56 rounded-full bg-white/55 blur-3xl" />
-            <div className="absolute -right-20 bottom-1/4 h-64 w-64 rounded-full bg-[var(--blush)]/65 blur-3xl" />
-            <motion.div
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.65 }}
-              className="relative"
-            >
-              <div className="mx-auto mb-5 text-5xl drop-shadow-sm" aria-hidden="true">🪐</div>
-              <h1 className="font-serif text-4xl font-semibold tracking-[-0.02em] text-[var(--wine)] sm:text-6xl">
-                Our Own Universe
-              </h1>
-              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.3em] text-[var(--muted-rose)]">
-                Quang <span className="text-[var(--coral)]">♥</span> Linh
-              </p>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <main className="relative min-h-[100dvh] overflow-x-hidden bg-[linear-gradient(180deg,#fff8f3_0%,#fdebec_35%,#fff8f3_100%)] text-[var(--foreground)]">
-        <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <div className="absolute -left-24 top-20 h-72 w-72 rounded-full bg-white/65 blur-3xl" />
-          <div className="absolute -right-24 top-[28rem] h-80 w-80 rounded-full bg-[var(--blush)]/50 blur-3xl" />
-          <div className="absolute bottom-24 left-1/3 h-64 w-64 rounded-full bg-white/55 blur-3xl" />
-        </div>
-
+    <MotionConfig reducedMotion="user">
+      <main id="home" className="storybook-world">
+        <a href="#mood" className="skip-link">
+          Đến nội dung chính
+        </a>
         <FloatingHearts hearts={hearts} />
 
         <AnimatePresence>
@@ -1062,7 +1152,7 @@ export default function Home() {
               initial={{ scale: 0, opacity: 0.72 }}
               animate={{ scale: 3.2, opacity: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.9, ease: 'easeOut' }}
+              transition={{ duration: 0.9, ease: "easeOut" }}
               className="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center"
             >
               <div className="h-64 w-64 rounded-full border border-[var(--coral)]/35 bg-[var(--soft-pink)]/55 blur-xl" />
@@ -1076,14 +1166,23 @@ export default function Home() {
               initial={{ opacity: 0 }}
               animate={{ opacity: [0.28, 0.62, 0.28] }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+              transition={{
+                duration: 1.8,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }}
               className="pointer-events-none fixed inset-0 z-[95] border-[3px] border-[var(--coral)]/55 shadow-[inset_0_0_55px_rgba(231,108,124,0.22)]"
             />
           )}
         </AnimatePresence>
 
-        <div className="relative mx-auto w-full max-w-3xl space-y-5 px-4 pb-32 sm:px-6 md:space-y-6 md:pb-28">
-          <HomeHeader userName={userName} isSubscribed={isSubscribed} onSubscribe={subscribeToPush} />
+        <div className="story-journey">
+          <HomeHeader
+            userName={userName}
+            isSubscribed={isSubscribed}
+            onSubscribe={subscribeToPush}
+            onChangeIdentity={() => setChangingIdentity(true)}
+          />
 
           <RelationshipCounter elapsed={elapsed} />
 
@@ -1105,17 +1204,6 @@ export default function Home() {
             onStopHugging={stopHugging}
           />
 
-          <LoveNoteSection
-            note={loveNote}
-            loading={loveNoteLoading}
-            userName={userName}
-            isComposerOpen={isLoveNoteComposerOpen}
-            sending={sendingLoveNote}
-            onOpenComposer={() => setIsLoveNoteComposerOpen(true)}
-            onCloseComposer={() => setIsLoveNoteComposerOpen(false)}
-            onSend={sendLoveNote}
-          />
-
           <DiarySection
             entries={diaryEntries}
             userName={userName}
@@ -1125,18 +1213,15 @@ export default function Home() {
             onReact={reactToDiaryEntry}
           />
 
-          <div className="grid items-stretch gap-5 md:grid-cols-2 md:gap-6">
-            <ActivitySection logs={logs} />
-            <BucketListSection
-              items={bucketItems}
-              newTitle={newTitle}
-              onNewTitleChange={setNewTitle}
-              onAdd={addBucketItem}
-              onToggle={toggleBucketItem}
-              onDelete={deleteBucketItem}
-              onDeleteCompleted={deleteCompletedItems}
-            />
-          </div>
+          <BucketListSection
+            items={bucketItems}
+            newTitle={newTitle}
+            onNewTitleChange={setNewTitle}
+            onAdd={addBucketItem}
+            onToggle={toggleBucketItem}
+            onDelete={deleteBucketItem}
+            onDeleteCompleted={deleteCompletedItems}
+          />
 
           <MemoriesSection
             memories={filteredMemories}
@@ -1159,19 +1244,42 @@ export default function Home() {
             onDelete={deleteMemory}
             onLoadMore={() => setDisplayCount((previous) => previous + 6)}
           />
+          <aside className="secondary-garden">
+            <details className="secondary-disclosure">
+              <summary>
+                Lời nhắn viết tay <span>♡</span>
+              </summary>
+              <LoveNoteSection
+                note={loveNote}
+                loading={loveNoteLoading}
+                userName={userName}
+                isComposerOpen={isLoveNoteComposerOpen}
+                sending={sendingLoveNote}
+                onOpenComposer={() => setIsLoveNoteComposerOpen(true)}
+                onCloseComposer={() => setIsLoveNoteComposerOpen(false)}
+                onSend={sendLoveNote}
+              />
+            </details>
+            <details className="secondary-disclosure" id="activity">
+              <summary>
+                Dấu chân trong vũ trụ <span>♡</span>
+              </summary>
+              <ActivitySection logs={logs} />
+            </details>
+          </aside>
+          <SunsetScene />
         </div>
 
-        {!userName && (
+        {(!userName || changingIdentity) && (
           <IdentityModal
             onSelect={(name) => {
-              localStorage.setItem('user_name', name);
+              localStorage.setItem("user_name", name);
               setUserName(name);
+              setChangingIdentity(false);
             }}
           />
         )}
-
-        <BottomNavigation onAdd={() => setIsFormOpen(true)} />
       </main>
-    </>
+    </MotionConfig>
   );
 }
